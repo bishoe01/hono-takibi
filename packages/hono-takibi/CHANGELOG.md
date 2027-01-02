@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.40.1](https://github.com/nakita628/hono-takibi/compare/v0.40.0...v0.40.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **mock:** narrow nullable, referenced and union items before generation ([#845](https://github.com/nakita628/hono-takibi/issues/845)) ([8e6bc53](https://github.com/nakita628/hono-takibi/commit/8e6bc53800968c44d0c82be48e5335fafdbfcd7a))
+
 ## [0.40.0](https://github.com/nakita628/hono-takibi/compare/v0.39.0...v0.40.0) (2027-01-02)
 
 
