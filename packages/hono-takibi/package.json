@@ -1,6 +1,6 @@
 {
   "name": "hono-takibi",
-  "version": "0.40.0",
+  "version": "0.40.1",
   "description": "Hono Takibi is a code generator from OpenAPI to @hono/zod-openapi",
   "keywords": [
     "hono",
@@ -79,7 +79,7 @@
   },
   "devDependencies": {
     "@faker-js/faker": "10.6.0",
-    "@hono/zod-openapi": "1.6.3",
+    "@hono/zod-openapi": "1.7.0",
     "@types/node": "26.6.12",
     "@typespec/http": "catalog:",
     "@typespec/rest": "catalog:",
