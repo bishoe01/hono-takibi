@@ -207,6 +207,33 @@ describe('schemaToFaker', () => {
       ).toBe('faker.helpers.arrayElement(["a", "bb"] as const)')
     })
 
+    it.concurrent('keeps the brand of an enum that another member refines', () => {
+      const schemas = {
+        Tier: { type: 'string', enum: ['free', 'team'], 'x-brand': 'Tier' },
+        TierAlias: { allOf: [{ $ref: '#/components/schemas/Tier' }] },
+      } as const
+      const alias = { $ref: '#/components/schemas/TierAlias' } as const
+      for (const [other, expected] of [
+        [{ type: 'string' }, 'mockTierAlias()'],
+        [
+          { type: 'string', enum: ['team', 'enterprise'] },
+          '(faker.helpers.arrayElement(["team"] as const) as ("team") & z.$brand<"Tier">)',
+        ],
+      ] as const) {
+        expect(schemaToFaker({ allOf: [alias, other] }, undefined, { schemas })).toBe(expected)
+        expect(schemaToFaker({ allOf: [other, alias] }, undefined, { schemas })).toBe(expected)
+      }
+    })
+
+    it.concurrent('stops at an enum whose allOf points back to itself', () => {
+      const kind = { $ref: '#/components/schemas/Kind' } as const
+      expect(
+        schemaToFaker({ allOf: [kind, { type: 'string', minLength: 2 }] }, undefined, {
+          schemas: { Kind: { type: 'string', enum: ['a', 'bb'], allOf: [kind] } },
+        }),
+      ).toBe('faker.helpers.arrayElement(["bb"] as const)')
+    })
+
     it.concurrent('spreads only the object members of a mixed allOf, dropping scalars', () => {
       expect(
         schemaToFaker(

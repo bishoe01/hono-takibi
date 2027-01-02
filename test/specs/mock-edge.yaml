@@ -1039,6 +1039,8 @@ components:
         - tags
         - kind
         - tier
+        - plan
+        - paidPlan
         - locale
         - payload
       properties:
@@ -1056,6 +1058,14 @@ components:
         tier:
           allOf:
             - { type: string, enum: [free, team] }
+            - { type: string, enum: [team, enterprise] }
+        plan:
+          allOf:
+            - { $ref: '#/components/schemas/PlanAlias' }
+            - { type: string }
+        paidPlan:
+          allOf:
+            - { $ref: '#/components/schemas/PlanAlias' }
             - { type: string, enum: [team, enterprise] }
         locale: { type: string, pattern: '^[a-z]{2}(-[A-Z]{2})?$' }
         payload:
@@ -1076,6 +1086,10 @@ components:
       then:
         type: object
         required: [feature]
+    Plan: { type: string, enum: [free, team], x-brand: Plan }
+    PlanAlias:
+      allOf:
+        - { $ref: '#/components/schemas/Plan' }
     Party:
       oneOf:
         - $ref: '#/components/schemas/Member'

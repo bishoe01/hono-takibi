@@ -627,17 +627,22 @@ function isKnownScalar(
   return types.length > 0
 }
 
-// The enum values that every member of a scalar `allOf` accepts. A member can be an `allOf`
-// itself, so its parts are listed beside the others.
+// The enum values that every member of a scalar `allOf` accepts, the brands they carry, and the
+// member that draws exactly these values on its own. A member can be an `allOf` itself, so its
+// parts are listed beside the others, each component once.
 function sharedEnum(
   allOf: readonly Schema[],
   schemas: { readonly [k: string]: Schema } | undefined,
 ) {
+  const seen = new Set<Schema>()
   const parts = (schema: Schema): readonly Schema[] => {
     const resolved = resolveRef(schema, schemas)
+    if (seen.has(resolved)) return []
+    seen.add(resolved)
     return [resolved, ...(resolved.allOf ?? []).flatMap(parts)]
   }
-  const members = allOf.flatMap(parts)
+  const groups = allOf.map(parts)
+  const members = groups.flat()
   const enums = members.map((member) => member.enum).filter(isPresent)
   const consts = members.filter((member) => member.const !== undefined).map((m) => [m.const])
   const allowed = [...enums, ...consts].map((values) => new Set(values.map(canonicalJson)))
@@ -647,7 +652,20 @@ function sharedEnum(
   const accepted = shared?.filter((value) => members.every((member) => acceptsItem(member, value)))
   // The route checks an enum without the bounds beside it, so bounds that exclude every
   // value leave the enum as it is.
-  return [accepted, shared].find((values) => values !== undefined && values.length > 0)
+  const values = [accepted, shared].find((list) => list !== undefined && list.length > 0)
+  if (values === undefined) return undefined
+  const isWhole = allowed.length === 1 && values.length === enums[0]?.length
+  return {
+    values,
+    brands: new Set(
+      members
+        .map((member) => member['x-brand'])
+        .filter((brand) => isPresent(brand) && brand !== ''),
+    ),
+    source: isWhole
+      ? allOf[groups.findIndex((group) => group.some((m) => isPresent(m.enum)))]
+      : undefined,
+  }
 }
 
 const HASH_BYTES: { readonly [k: string]: number } = {
@@ -1585,12 +1603,21 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
       const mergedScalar = schema.allOf
         .map((s) => resolveRef(s, options.schemas))
         .reduce<Schema>((acc, s) => Object.assign(acc, s), {})
-      const values = sharedEnum(schema.allOf, options.schemas)
-      return schemaToFaker(
-        values === undefined ? mergedScalar : { ...mergedScalar, enum: values },
-        propertyName,
-        options,
-      )
+      const shared = sharedEnum(schema.allOf, options.schemas)
+      if (shared === undefined) return schemaToFaker(mergedScalar, propertyName, options)
+      // The mock of an alias keeps the brand and the examples of the enum it points to.
+      if (
+        shared.source !== undefined &&
+        !isPresent(mergedScalar.enum) &&
+        schemaExample(mergedScalar) === undefined
+      ) {
+        return schemaToFaker(shared.source, propertyName, options)
+      }
+      const value = schemaToFaker({ ...mergedScalar, enum: shared.values }, propertyName, options)
+      if (shared.brands.size === 0) return value
+      const literals = shared.values.map((v) => JSON.stringify(v)).join(' | ')
+      const brands = [...shared.brands].map((brand) => `z.$brand<${JSON.stringify(brand)}>`)
+      return `(${value} as (${literals}) & ${brands.join(' & ')})`
     }
     const members = schema.allOf.filter((s) => !isKnownScalar(s, options.schemas))
     const spreads = members
